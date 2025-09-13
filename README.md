@@ -1,235 +1,157 @@
-# Business Manager - Ghana Retail Application
+# 🏪 Emjack Business Manager
 
-A comprehensive FastAPI + PostgreSQL business management application designed for small retail businesses in Ghana.
+A comprehensive FastAPI-based business management system for small retail businesses in Ghana, featuring inventory management, sales tracking, client management, and partial payments system.
 
-## Features
+## ✨ Features
 
-### 📊 Business Management
-- **Client Management**: Add, edit, and track customer information
-- **Sales Tracking**: Record sales with automatic inventory updates
-- **Payment Processing**: Track payments and outstanding balances
-- **Inventory Management**: Monitor stock levels and product information
-- **Invoice Generation**: Create professional PDF invoices in Ghanaian Cedis (₵)
+- **📊 Dashboard**: Real-time business overview with key metrics
+- **👥 Client Management**: Track customers and their transaction history
+- **🛒 Sales Management**: Record cash and credit sales with partial payment support
+- **💰 Payment Tracking**: Manage payments and outstanding balances
+- **📦 Inventory Management**: Track stock levels and product information
+- **📱 Mobile Responsive**: Optimized for phones and tablets
+- **🧾 Invoice Generation**: Professional invoices for all sales
 
-### 📈 Reporting & Analytics
-- Outstanding balances per client
-- Daily/weekly/monthly sales summaries
-- Top customers by purchase volume
-- Inventory status and low stock alerts
-- Custom date range reports
+## 🚀 Live Demo
 
-### 💰 Ghanaian Cedis Support
-- All monetary values displayed with ₵ symbol
-- Proper formatting with thousands separators
-- Credit and cash sale tracking
-- Outstanding balance calculations
+Deploy to Vercel: [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/yourusername/emjack-business-manager)
 
-### 🖥️ Web Interface
-- Responsive dashboard for all devices
-- Bootstrap-powered modern UI
-- Real-time updates and interactive forms
-- PDF invoice preview and download
+## 📋 Local Development
 
-## Requirements
-
+### Prerequisites
 - Python 3.8+
 - PostgreSQL 12+
-- Modern web browser
+- Git
 
-## Installation
+### Setup Instructions
 
-1. **Clone or download the project files**
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/yourusername/emjack-business-manager.git
+   cd emjack-business-manager
+   ```
 
-2. **Install Python dependencies**:
+2. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-3. **Set up PostgreSQL database**:
-   - Create a new PostgreSQL database
-   - Update the `.env` file with your database credentials
-
-4. **Configure environment variables**:
+3. **Set up environment variables:**
    ```bash
    cp .env.example .env
+   # Edit .env with your database credentials
    ```
-   Edit `.env` and update:
-   - `DATABASE_URL`: Your PostgreSQL connection string
-   - `SECRET_KEY`: A secure secret key for sessions
-   - Business information for invoices
 
-5. **Initialize the database with sample data**:
+4. **Initialize the database:**
    ```bash
    python init_db.py
+   python add_products.py
    ```
 
-6. **Run the application**:
+5. **Run the application:**
    ```bash
-   python main.py
+   python -m uvicorn main:app --host 0.0.0.0 --port 8001 --reload
    ```
 
-7. **Access the application**:
-   - Web Dashboard: http://localhost:8001/dashboard
-   - API Documentation: http://localhost:8001/docs
+6. **Open your browser:**
+   Navigate to `http://localhost:8001`
 
-## Database Configuration
+## 🌐 Deployment to Vercel
 
-Update your `.env` file with your PostgreSQL credentials:
+### Step 1: Create GitHub Repository
+1. Create a new repository on GitHub
+2. Push your code:
+   ```bash
+   git remote add origin https://github.com/yourusername/emjack-business-manager.git
+   git branch -M main
+   git push -u origin main
+   ```
 
-```env
-DATABASE_URL=postgresql://username:password@localhost/business_manager
-SECRET_KEY=your-super-secret-key-change-this-in-production
-BUSINESS_NAME=Your Business Name
-BUSINESS_ADDRESS=Your Business Address, Accra, Ghana
-BUSINESS_PHONE=+233 XX XXX XXXX
-BUSINESS_EMAIL=info@yourbusiness.com
-```
+### Step 2: Set Up Database
+Choose one of these cloud PostgreSQL providers:
 
-## API Endpoints
+**Option A: Neon (Recommended)**
+1. Sign up at [neon.tech](https://neon.tech)
+2. Create a new project
+3. Copy the connection string
 
-### Clients
-- `POST /api/clients` - Create a new client
-- `GET /api/clients` - List all clients
-- `GET /api/clients/{id}` - Get client by ID
-- `PUT /api/clients/{id}` - Update client
-- `DELETE /api/clients/{id}` - Delete client
+**Option B: Supabase**
+1. Sign up at [supabase.com](https://supabase.com)
+2. Create a new project
+3. Go to Settings → Database
+4. Copy the connection string
 
-### Sales
-- `POST /api/sales` - Record a new sale
-- `GET /api/sales` - List all sales
-- `GET /api/sales/{id}` - Get sale by ID
+### Step 3: Deploy to Vercel
+1. Sign up at [vercel.com](https://vercel.com)
+2. Click "New Project"
+3. Import your GitHub repository
+4. Add environment variables:
+   - `DATABASE_URL`: Your PostgreSQL connection string
+   - `SECRET_KEY`: A secure random string
+5. Click "Deploy"
 
-### Payments
-- `POST /api/payments` - Record a payment
-- `GET /api/payments` - List all payments
+### Step 4: Initialize Production Database
+After deployment, run the database initialization:
+1. Go to your Vercel project dashboard
+2. Open the Functions tab
+3. Create a serverless function to run `init_db.py`
 
-### Inventory
-- `GET /api/inventory` - List all inventory items
-- `POST /api/inventory` - Add new inventory item
-- `PUT /api/inventory/{id}` - Update inventory item
-- `DELETE /api/inventory/{id}` - Delete inventory item
+## 🛠️ Technology Stack
 
-### Reports
-- `GET /api/reports/outstanding-balances` - Outstanding balances by client
-- `GET /api/reports/sales-summary` - Sales summary with date filters
-- `GET /api/reports/top-customers` - Top customers by purchase volume
+- **Backend**: FastAPI (Python)
+- **Database**: PostgreSQL
+- **Frontend**: HTML, CSS, JavaScript, Bootstrap 5
+- **Templating**: Jinja2
+- **ORM**: SQLAlchemy
+- **Deployment**: Vercel (Serverless)
 
-### Invoices
-- `GET /api/invoices/{sale_id}` - Generate PDF invoice for a sale
+## 📱 Mobile Optimization
 
-## Web Dashboard Pages
+The application is fully optimized for mobile devices with:
+- Responsive design using Bootstrap 5
+- Touch-friendly interface
+- Mobile-first navigation
+- Optimized forms for small screens
 
-- **Dashboard** (`/dashboard`) - Overview with key metrics
-- **Clients** (`/clients`) - Client management
-- **Sales** (`/sales`) - Sales recording and history
-- **Payments** (`/payments`) - Payment tracking
-- **Inventory** (`/inventory`) - Stock management
-- **Reports** (`/reports`) - Business analytics
-- **Invoices** (`/invoices`) - Invoice generation and download
+## 💳 Payment System
 
-## Sample Data
+Advanced partial payment support:
+- Automatic payment status detection
+- Outstanding balance calculations
+- Payment history tracking
+- Multiple payment records per sale
 
-The `init_db.py` script creates sample data including:
-- 8 sample clients with Ghana phone numbers and addresses
-- 10 common retail products (rice, cooking oil, sugar, etc.)
-- ~60-90 sales transactions over the past 30 days
-- Payment records for 70% of credit sales
+## 📊 Business Features
 
-## Business Logic
+- **Real-time Dashboard**: Sales overview, outstanding payments, low stock alerts
+- **Invoice Generation**: Professional invoices with business branding
+- **Client Profiles**: Complete customer transaction history
+- **Inventory Tracking**: Stock management with quantity alerts
+- **Financial Reports**: Sales summaries and payment tracking
 
-### Sales Processing
-1. Validates product availability in inventory
-2. Calculates total amount automatically
-3. Generates unique invoice numbers
-4. Updates inventory stock quantities
-5. Sets sale date/time automatically
-6. Supports both cash and credit sales
+## 🔧 Configuration
 
-### Payment Processing
-1. Associates payments with clients and specific sales
-2. Calculates outstanding balances automatically
-3. Tracks payment history with notes
-4. Updates client credit status
+Key configuration files:
+- `vercel.json`: Vercel deployment configuration
+- `requirements.txt`: Python dependencies
+- `config.py`: Application settings
+- `.env`: Environment variables (not committed)
 
-### Invoice Generation
-1. Professional PDF invoices with business branding
-2. Includes all sale details and payment history
-3. Shows outstanding balances for credit sales
-4. Formatted in Ghanaian Cedis with proper symbols
+## 📝 License
 
-## Customization
+This project is licensed under the MIT License - see the LICENSE file for details.
 
-### Business Information
-Update the business details in your `.env` file:
-- `BUSINESS_NAME`: Your business name
-- `BUSINESS_ADDRESS`: Your complete address
-- `BUSINESS_PHONE`: Your contact phone
-- `BUSINESS_EMAIL`: Your business email
+## 🤝 Contributing
 
-### Currency and Formatting
-The application is designed for Ghana and uses:
-- Ghanaian Cedis (₵) symbol
-- Thousands separators for large amounts
-- Two decimal places for all monetary values
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
-## Security Features
+## 📞 Support
 
-- Environment variable configuration
-- SQL injection protection via SQLAlchemy ORM
-- Input validation with Pydantic schemas
-- XSS protection in templates
-
-## Browser Support
-
-- Chrome 60+
-- Firefox 60+
-- Safari 12+
-- Edge 79+
-
-## Troubleshooting
-
-### Database Connection Issues
-1. Ensure PostgreSQL is running
-2. Verify database credentials in `.env`
-3. Check if the database exists
-4. Ensure the user has proper permissions
-
-### PDF Generation Issues
-1. Ensure WeasyPrint dependencies are installed
-2. Check system fonts for proper rendering
-3. Verify template files exist in `/templates`
-
-### Port Already in Use
-If port 8001 is busy, modify the port in `main.py`:
-```python
-uvicorn.run(app, host="0.0.0.0", port=8003)  # Change port
-```
-
-## Development
-
-### Adding New Features
-1. Add database models in `models.py`
-2. Create Pydantic schemas in `schemas.py`
-3. Implement business logic in `services.py`
-4. Add API endpoints in `main.py`
-5. Create web templates in `/templates`
-
-### Database Migrations
-For production deployments, consider using Alembic for database migrations:
-```bash
-alembic init alembic
-alembic revision --autogenerate -m "Initial migration"
-alembic upgrade head
-```
-
-## License
-
-This project is provided as-is for educational and business use.
-
-## Support
-
-For customization and support, please contact the developer or refer to the FastAPI and SQLAlchemy documentation for advanced features.
+For support and questions, please open an issue on GitHub.
 
 ---
 
-**Built with ❤️ for Ghana's small businesses**
+**Made with ❤️ for small businesses in Ghana** 🇬🇭
