@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Emjack Mart{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h1 class="mb-4"><i class="fas fa-chart-bar"></i> Reports</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-exclamation-triangle text-warning"></i> Outstanding Balances</h5>
+            </div>
+            <div class="card-body">
+                {% if balances %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Phone</th>
+                                <th>Outstanding</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for balance in balances %}
+                            <tr>
+                                <td>{{ balance.client_name }}</td>
+                                <td>{{ balance.phone }}</td>
+                                <td class="text-warning fw-bold">₵ {{ "{:,.2f}".format(balance.outstanding_balance|float) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-warning">
+                                <th colspan="2">Total Outstanding</th>
+                                <th>₵ {{ "{:,.2f}".format(balances|sum(attribute='outstanding_balance')|float) }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No outstanding balances.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-users text-primary"></i> Top 5 Customers</h5>
+            </div>
+            <div class="card-body">
+                {% if top_customers %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Total Purchases</th>
+                                <th>Orders</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for customer in top_customers %}
+                            <tr>
+                                <td>
+                                    <strong>{{ customer.client_name }}</strong><br>
+                                    <small class="text-muted">{{ customer.phone }}</small>
+                                </td>
+                                <td class="text-success fw-bold">₵ {{ "{:,.2f}".format(customer.total_purchases|float) }}</td>
+                                <td>{{ customer.number_of_purchases }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No sales data available.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line text-success"></i> Sales Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-success">₵ {{ "{:,.2f}".format(sales_summary.total_sales|float) }}</h4>
+                                <p class="mb-0">Total Sales</p>
+                                <small class="text-muted">{{ sales_summary.period }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-primary">₵ {{ "{:,.2f}".format(sales_summary.total_cash_sales|float) }}</h4>
+                                <p class="mb-0">Cash Sales</p>
+                                <small class="text-muted">Immediate payment</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-warning">₵ {{ "{:,.2f}".format(sales_summary.total_credit_sales|float) }}</h4>
+                                <p class="mb-0">Credit Sales</p>
+                                <small class="text-muted">Payment pending</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-info">{{ sales_summary.number_of_transactions }}</h4>
+                                <p class="mb-0">Transactions</p>
+                                <small class="text-muted">Total count</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-filter"></i> Custom Date Range Report</h5>
+            </div>
+            <div class="card-body">
+                <form class="row g-3" onsubmit="loadCustomReport(event)">
+                    <div class="col-md-4">
+                        <label for="startDate" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="startDate">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="endDate" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="endDate">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <button type="submit" class="btn btn-primary d-block">Generate Report</button>
+                    </div>
+                </form>
+                
+                <div id="customReportResults" class="mt-4" style="display: none;">
+                    <hr>
+                    <h6>Custom Report Results</h6>
+                    <div id="customReportContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadCustomReport(event) {
+    event.preventDefault();
+    
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    
+    // Validate date range
+    if (startDate && endDate && startDate > endDate) {
+        alert('Start date cannot be after end date');
+        return;
+    }
+    
+    // If no dates provided, use today's date
+    let url = '/api/reports/sales-summary';
+    const params = new URLSearchParams();
+    
+    if (startDate) {
+        params.append('start_date', startDate);
+    }
+    if (endDate) {
+        params.append('end_date', endDate);
+    }
+    
+    // If no dates provided, default to today
+    if (!startDate && !endDate) {
+        const today = new Date().toISOString().split('T')[0];
+        params.append('start_date', today);
+        params.append('end_date', today);
+    }
+    
+    if (params.toString()) {
+        url += '?' + params.toString();
+    }
+    
+    console.log('Fetching report from:', url); // Debug log
+    
+    // Show loading indicator
+    document.getElementById('customReportContent').innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Loading report...</div>';
+    document.getElementById('customReportResults').style.display = 'block';
+    
+    fetch(url)
+        .then(response => {
+            console.log('Response status:', response.status); // Debug log
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Report data:', data); // Debug log
+            displayCustomReport(data);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('customReportContent').innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle"></i> 
+                    Error loading report: ${error.message}
+                    <br><small>Check browser console for details</small>
+                </div>
+            `;
+        });
+}
+
+function displayCustomReport(data) {
+    // Convert values to numbers and format them properly
+    const formatCedis = (value) => {
+        const num = parseFloat(value) || 0;
+        return num.toFixed(2);
+    };
+    
+    const content = `
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body text-center">
+                        <h5>₵ ${formatCedis(data.total_sales)}</h5>
+                        <p class="mb-0">Total Sales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body text-center">
+                        <h5>₵ ${formatCedis(data.total_cash_sales)}</h5>
+                        <p class="mb-0">Cash Sales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-white">
+                    <div class="card-body text-center">
+                        <h5>₵ ${formatCedis(data.total_credit_sales)}</h5>
+                        <p class="mb-0">Credit Sales</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body text-center">
+                        <h5>${data.number_of_transactions || 0}</h5>
+                        <p class="mb-0">Transactions</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="mt-3"><strong>Period:</strong> ${data.period || 'All time'}</p>
+    `;
+    
+    document.getElementById('customReportContent').innerHTML = content;
+    document.getElementById('customReportResults').style.display = 'block';
+}
+</script>
+{% endblock %}

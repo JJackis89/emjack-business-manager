@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Clients - Emjack Mart{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-users"></i> Clients</h1>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addClientModal">
+                <i class="fas fa-plus"></i> Add Client
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>All Clients</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Phone</th>
+                                <th>Address</th>
+                                <th>Outstanding Balance</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for client in clients %}
+                            {% set balance = balances|selectattr('client_id', 'equalto', client.id)|first %}
+                            <tr>
+                                <td>{{ client.name }}</td>
+                                <td>{{ client.phone }}</td>
+                                <td>{{ client.address or 'N/A' }}</td>
+                                <td>
+                                    {% if balance %}
+                                        <span class="badge bg-warning">₵ {{ "{:,.2f}".format(balance.outstanding_balance|float) }}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">₵ 0.00</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="editClient({{ client.id }}, '{{ client.name }}', '{{ client.phone }}', '{{ client.address or '' }}')">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteClient({{ client.id }}, '{{ client.name }}')">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-exclamation-triangle text-warning"></i> Outstanding Balances</h5>
+            </div>
+            <div class="card-body">
+                {% if balances %}
+                {% for balance in balances[:5] %}
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                        <strong>{{ balance.client_name }}</strong><br>
+                        <small class="text-muted">{{ balance.phone }}</small>
+                    </div>
+                    <span class="badge bg-warning">₵ {{ "{:,.2f}".format(balance.outstanding_balance|float) }}</span>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-muted">No outstanding balances.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Client Modal -->
+<div class="modal fade" id="addClientModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addClientForm">
+                    <div class="mb-3">
+                        <label for="clientName" class="form-label">Name *</label>
+                        <input type="text" class="form-control" id="clientName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="clientPhone" class="form-label">Phone *</label>
+                        <input type="tel" class="form-control" id="clientPhone" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="clientAddress" class="form-label">Address</label>
+                        <textarea class="form-control" id="clientAddress" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveClient()">Save Client</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Client Modal -->
+<div class="modal fade" id="editClientModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editClientForm">
+                    <input type="hidden" id="editClientId">
+                    <div class="mb-3">
+                        <label for="editClientName" class="form-label">Name *</label>
+                        <input type="text" class="form-control" id="editClientName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editClientPhone" class="form-label">Phone *</label>
+                        <input type="tel" class="form-control" id="editClientPhone" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editClientAddress" class="form-label">Address</label>
+                        <textarea class="form-control" id="editClientAddress" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="updateClient()">Update Client</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editClient(id, name, phone, address) {
+    document.getElementById('editClientId').value = id;
+    document.getElementById('editClientName').value = name;
+    document.getElementById('editClientPhone').value = phone;
+    document.getElementById('editClientAddress').value = address;
+    
+    new bootstrap.Modal(document.getElementById('editClientModal')).show();
+}
+
+function saveClient() {
+    const name = document.getElementById('clientName').value;
+    const phone = document.getElementById('clientPhone').value;
+    const address = document.getElementById('clientAddress').value;
+    
+    if (!name || !phone) {
+        alert('Name and phone are required');
+        return;
+    }
+    
+    const data = { name, phone, address };
+    
+    fetch('/api/clients', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.id) {
+            location.reload();
+        } else {
+            alert('Error creating client');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error creating client');
+    });
+}
+
+function updateClient() {
+    const id = document.getElementById('editClientId').value;
+    const name = document.getElementById('editClientName').value;
+    const phone = document.getElementById('editClientPhone').value;
+    const address = document.getElementById('editClientAddress').value;
+    
+    if (!name || !phone) {
+        alert('Name and phone are required');
+        return;
+    }
+    
+    const data = { name, phone, address };
+    
+    fetch(`/api/clients/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.id) {
+            location.reload();
+        } else {
+            alert('Error updating client');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating client');
+    });
+}
+
+function deleteClient(id, name) {
+    if (confirm(`Are you sure you want to delete ${name}?`)) {
+        fetch(`/api/clients/${id}`, {
+            method: 'DELETE',
+        })
+        .then(response => response.json())
+        .then(data => {
+            location.reload();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error deleting client');
+        });
+    }
+}
+</script>
+{% endblock %}

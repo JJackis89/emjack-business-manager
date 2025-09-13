@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Emjack Mart{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="display-6 fw-bold text-primary">
+                    <i class="fas fa-tachometer-alt me-3"></i>Dashboard
+                </h1>
+                <p class="text-muted mb-0">Welcome back! Here's what's happening with your business today.</p>
+            </div>
+            <div class="text-end">
+                <small class="text-muted">Last updated: Just now</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modern Stats Cards -->
+<div class="row g-4 mb-5">
+    <div class="col-xl-3 col-md-6">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <div class="stats-card-icon bg-primary mb-3">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <h4 class="mb-1">{{ clients|length }}</h4>
+                    <p class="mb-0">Total Clients</p>
+                    <small class="text-muted">
+                        <i class="fas fa-arrow-up text-success me-1"></i>
+                        +12% from last month
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <div class="stats-card-icon bg-success mb-3">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h4 class="mb-1 text-success">₵ {{ "{:,.2f}".format(balances|sum(attribute='total_sales')|float) }}</h4>
+                    <p class="mb-0">Total Sales</p>
+                    <small class="text-muted">
+                        <i class="fas fa-arrow-up text-success me-1"></i>
+                        +8% from last month
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <div class="stats-card-icon bg-warning mb-3">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <h4 class="mb-1 text-warning">₵ {{ "{:,.2f}".format(balances|sum(attribute='outstanding_balance')|float) }}</h4>
+                    <p class="mb-0">Outstanding</p>
+                    <small class="text-muted">
+                        <i class="fas fa-arrow-down text-success me-1"></i>
+                        -5% from last month
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <div class="stats-card-icon bg-info mb-3">
+                        <i class="fas fa-credit-card"></i>
+                    </div>
+                    <h4 class="mb-1 text-info">{{ balances|length }}</h4>
+                    <p class="mb-0">Credit Clients</p>
+                    <small class="text-muted">
+                        <i class="fas fa-minus text-muted me-1"></i>
+                        No change
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5><i class="fas fa-exclamation-triangle text-warning me-2"></i>Outstanding Balances</h5>
+            </div>
+            <div class="card-body">
+                {% if balances %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Contact</th>
+                                <th>Total Sales</th>
+                                <th>Payments</th>
+                                <th>Outstanding</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for balance in balances[:10] %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-primary">{{ balance.client_name }}</div>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ balance.phone }}</small>
+                                </td>
+                                <td>
+                                    <span class="currency">₵ {{ "{:,.2f}".format(balance.total_sales|float) }}</span>
+                                </td>
+                                <td>
+                                    <span class="currency">₵ {{ "{:,.2f}".format(balance.total_payments|float) }}</span>
+                                </td>
+                                <td>
+                                    <span class="currency text-warning fw-bold">₵ {{ "{:,.2f}".format(balance.outstanding_balance|float) }}</span>
+                                </td>
+                                <td>
+                                    {% set outstanding = balance.outstanding_balance|float %}
+                                    {% if outstanding > 1000 %}
+                                        <span class="status-badge status-danger">High Risk</span>
+                                    {% elif outstanding > 500 %}
+                                        <span class="status-badge status-warning">Medium Risk</span>
+                                    {% else %}
+                                        <span class="status-badge status-success">Low Risk</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
+                    <h6 class="text-muted">No outstanding balances found.</h6>
+                    <p class="text-muted small">All clients are up to date with their payments!</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5><i class="fas fa-bolt text-primary me-2"></i>Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-3">
+                    <a href="/sales" class="btn btn-primary btn-lg">
+                        <i class="fas fa-plus me-2"></i>
+                        <span>Record Sale</span>
+                    </a>
+                    <a href="/payments" class="btn btn-success btn-lg">
+                        <i class="fas fa-money-bill me-2"></i>
+                        <span>Record Payment</span>
+                    </a>
+                    <a href="/clients" class="btn btn-info btn-lg">
+                        <i class="fas fa-user-plus me-2"></i>
+                        <span>Add Client</span>
+                    </a>
+                    <a href="/inventory" class="btn btn-warning btn-lg">
+                        <i class="fas fa-box me-2"></i>
+                        <span>Manage Inventory</span>
+                    </a>
+                </div>
+                
+                <hr class="my-4">
+                
+                <div class="text-center">
+                    <h6 class="text-muted mb-3">Business Insights</h6>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="p-2">
+                                <div class="h5 text-primary mb-1">₵{{ "{:,.0f}".format((balances|sum(attribute='total_sales')|float) / (balances|length) if balances|length > 0 else 0) }}</div>
+                                <small class="text-muted">Avg. Sales</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2">
+                                <div class="h5 text-success mb-1">{{ "{:.1f}".format(((balances|sum(attribute='total_payments')|float) / (balances|sum(attribute='total_sales')|float) * 100) if (balances|sum(attribute='total_sales')|float) > 0 else 0) }}%</div>
+                                <small class="text-muted">Collection Rate</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
