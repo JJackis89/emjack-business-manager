@@ -202,6 +202,7 @@
                     <th>Date & Time</th>
                     <th>Amount Paid</th>
                     <th>Notes</th>
+                    <th>Receipt</th>
                 </tr>
             </thead>
             <tbody>
@@ -210,6 +211,12 @@
                     <td>{{ payment.date_time.strftime('%B %d, %Y at %I:%M %p') }}</td>
                     <td class="amount"><span class="cedis">₵ {{ "{:,.2f}".format(payment.amount_paid|float) }}</span></td>
                     <td>{{ payment.notes or 'N/A' }}</td>
+                    <td style="text-align: center;">
+                        <a href="http://localhost:8001/api/payments/{{ payment.id }}/receipt" target="_blank" 
+                           style="background: #28a745; color: white; padding: 4px 8px; border-radius: 3px; text-decoration: none; font-size: 12px;">
+                            🧾 Receipt
+                        </a>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Clear all data from the Business Manager database
-This script will remove all sample data so you can start fresh
+This script will remove all data with backup protection
 """
 
 from sqlalchemy.orm import Session
@@ -9,7 +9,29 @@ from database import SessionLocal, engine
 from models import Client, Sale, Payment, Inventory
 
 def clear_all_data():
-    """Clear all data from all tables"""
+    """Clear all data from all tables with backup protection"""
+    print("🔗 Connecting to database: postgresql://postgres:Peekay1104@localhost:5432/bu...")
+    print("✅ Database connection configured successfully")
+    
+    # Create backup before clearing
+    print("🛡️  Creating backup before clearing data...")
+    import backup
+    backup_file = backup.create_backup()
+    if backup_file:
+        print(f"✅ Backup created: {backup_file}")
+    else:
+        print("❌ Backup failed! Aborting clear operation for safety.")
+        return
+    
+    # Add confirmation
+    print("\n⚠️  WARNING: This will delete ALL data from the database!")
+    print("📁 A backup has been created, but please confirm:")
+    response = input("Type 'YES DELETE ALL' to confirm: ")
+    
+    if response != "YES DELETE ALL":
+        print("🚫 Operation cancelled for safety.")
+        return
+    
     db = SessionLocal()
     
     try:
@@ -37,9 +59,12 @@ def clear_all_data():
         
         print("\n🎉 All data cleared successfully!")
         print("📊 Database is now empty and ready for your business data")
+        print(f"🛡️  Your data is safely backed up in: {backup_file}")
+        print(f"🔄 To restore from backup: python backup.py restore {backup_file}")
+        
         print("\nYou can now:")
-        print("  1. Visit http://localhost:8001/clients to add your clients")
-        print("  2. Visit http://localhost:8001/inventory to add your products")
+        print("  1. Visit http://localhost:8002/clients to add your clients")
+        print("  2. Visit http://localhost:8002/inventory to add your products")
         print("  3. Start recording sales and payments")
         
     except Exception as e:
@@ -74,7 +99,10 @@ def verify_empty_database():
         db.close()
 
 if __name__ == "__main__":
-    # Clear all data
+    print("🔗 Connecting to database: postgresql://postgres:Peekay1104@localhost:5432/bu...")
+    print("✅ Database connection configured successfully")
+    
+    # Clear all data with protection
     clear_all_data()
     
     # Verify the database is empty

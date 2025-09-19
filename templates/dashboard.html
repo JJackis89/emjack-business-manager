@@ -46,7 +46,7 @@
                     <div class="stats-card-icon bg-success mb-3">
                         <i class="fas fa-chart-line"></i>
                     </div>
-                    <h4 class="mb-1 text-success">₵ {{ "{:,.2f}".format(balances|sum(attribute='total_sales')|float) }}</h4>
+                    <h4 class="mb-1 text-success">₵ {{ "{:,.2f}".format(total_revenue|float) }}</h4>
                     <p class="mb-0">Total Sales</p>
                     <small class="text-muted">
                         <i class="fas fa-arrow-up text-success me-1"></i>
@@ -88,6 +88,22 @@
                         <i class="fas fa-minus text-muted me-1"></i>
                         No change
                     </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Monthly Sales and Clients Chart -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line text-primary me-2"></i>Monthly Sales & Clients Overview</h5>
+            </div>
+            <div class="card-body">
+                <div style="height: 400px;">
+                    <canvas id="monthlySalesChart"></canvas>
                 </div>
             </div>
         </div>
@@ -206,4 +222,97 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Get the canvas element
+    const ctx = document.getElementById('monthlySalesChart');
+    
+    if (!ctx) {
+        console.error('Canvas element not found!');
+        return;
+    }
+    
+    // Debug: Check if Chart.js is loaded
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js not loaded!');
+        return;
+    }
+    
+    console.log('Creating chart with data:');
+    console.log('Labels:', {{ monthly_labels|safe }});
+    console.log('Sales:', {{ monthly_sales|safe }});
+    console.log('Clients:', {{ monthly_clients|safe }});
+    
+    // Create a simple chart first
+    const monthlySalesChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ monthly_labels|safe }},
+            datasets: [{
+                label: 'Monthly Sales (GH₵)',
+                data: {{ monthly_sales|safe }},
+                backgroundColor: [
+                    'rgba(54, 162, 235, 0.8)',
+                    'rgba(54, 162, 235, 0.8)',
+                    'rgba(54, 162, 235, 0.8)',
+                    'rgba(75, 192, 192, 0.8)',
+                    'rgba(255, 206, 86, 0.8)',
+                    'rgba(153, 102, 255, 0.8)'
+                ],
+                borderColor: [
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(255, 206, 86, 1)',
+                    'rgba(153, 102, 255, 1)'
+                ],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Monthly Sales Revenue (GH₵)',
+                    font: {
+                        size: 16
+                    }
+                },
+                legend: {
+                    display: true,
+                    position: 'top'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Sales Amount (GH₵)'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return '₵' + value.toLocaleString();
+                        }
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Month'
+                    }
+                }
+            }
+        }
+    });
+    
+    console.log('Chart created successfully!');
+});
+</script>
 {% endblock %}

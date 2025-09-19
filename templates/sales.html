@@ -79,9 +79,22 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <a href="/api/invoices/{{ sale.id }}" class="btn btn-sm btn-outline-primary" target="_blank">
-                                        <i class="fas fa-file-invoice"></i> Invoice
-                                    </a>
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+                                            <i class="fas fa-file-invoice"></i> Invoice
+                                        </button>
+                                        <ul class="dropdown-menu">
+                                            <li><a class="dropdown-item" href="/api/invoices/{{ sale.id }}" target="_blank">
+                                                <i class="fas fa-code"></i> HTML
+                                            </a></li>
+                                            <li><a class="dropdown-item" href="/api/invoices/{{ sale.id }}/pdf" target="_blank">
+                                                <i class="fas fa-file-pdf"></i> PDF
+                                            </a></li>
+                                            <li><a class="dropdown-item" href="/api/invoices/{{ sale.id }}/jpg" target="_blank">
+                                                <i class="fas fa-image"></i> JPG
+                                            </a></li>
+                                        </ul>
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -122,6 +135,23 @@
                                     </option>
                                     {% endfor %}
                                 </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="saleClientPhone" class="form-label">Phone Number</label>
+                                <input type="tel" class="form-control" id="saleClientPhone" placeholder="Enter phone number">
+                                <div class="form-text">Optional - Client's phone number</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="saleClientAddress" class="form-label">Address</label>
+                                <input type="text" class="form-control" id="saleClientAddress" placeholder="Enter address">
+                                <div class="form-text">Optional - Client's address</div>
                             </div>
                         </div>
                     </div>
@@ -243,6 +273,8 @@ function updatePaymentStatus() {
 
 function saveSale() {
     const clientName = document.getElementById('saleClient').value.trim();
+    const clientPhone = document.getElementById('saleClientPhone').value.trim();
+    const clientAddress = document.getElementById('saleClientAddress').value.trim();
     const productName = document.getElementById('saleProduct').value;
     const quantity = parseInt(document.getElementById('saleQuantity').value);
     const unitPrice = parseFloat(document.getElementById('saleUnitPrice').value);
@@ -260,6 +292,8 @@ function saveSale() {
     
     const data = {
         client_name: clientName,
+        client_phone: clientPhone,
+        client_address: clientAddress,
         product_name: productName,
         quantity: quantity,
         unit_price: unitPrice,

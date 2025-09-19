@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, or_
+from sqlalchemy import func, and_, or_, case
 from typing import List, Optional
 from datetime import datetime, date
 from decimal import Decimal
@@ -64,14 +64,20 @@ def create_sale(db: Session, sale: SaleCreate):
     # Find or create client based on name
     client = db.query(Client).filter(Client.name == sale.client_name).first()
     if not client:
-        # Create new client with just the name (phone will be empty for now)
+        # Create new client with provided information
         client = Client(
             name=sale.client_name,
-            phone="",  # Empty phone - can be updated later in clients section
-            address=""
+            phone=sale.client_phone or "",  # Use provided phone or empty string
+            address=sale.client_address or ""  # Use provided address or empty string
         )
         db.add(client)
         db.flush()  # Get the client ID without committing yet
+    else:
+        # Update existing client with new phone/address if provided
+        if sale.client_phone and sale.client_phone.strip():
+            client.phone = sale.client_phone.strip()
+        if sale.client_address and sale.client_address.strip():
+            client.address = sale.client_address.strip()
     
     # Check if inventory item exists and has sufficient stock
     inventory_item = db.query(Inventory).filter(Inventory.product_name == sale.product_name).first()
@@ -234,27 +240,36 @@ def delete_inventory_item(db: Session, item_id: int):
 # Report functions
 def get_outstanding_balances(db: Session) -> List[OutstandingBalance]:
     """Get outstanding balances for all clients with credit sales"""
-    results = db.query(
-        Client.id,
-        Client.name,
-        Client.phone,
-        func.coalesce(func.sum(Sale.total_amount), 0).label('total_sales'),
-        func.coalesce(func.sum(Payment.amount_paid), 0).label('total_payments')
-    ).outerjoin(Sale, and_(Sale.client_id == Client.id, Sale.is_credit == True))\
-     .outerjoin(Payment, and_(Payment.client_id == Client.id, Payment.sale_id == Sale.id))\
-     .group_by(Client.id, Client.name, Client.phone)\
-     .all()
-    
     balances = []
-    for result in results:
-        outstanding = result.total_sales - result.total_payments
+    
+    # Get all clients
+    clients = db.query(Client).all()
+    
+    for client in clients:
+        # Get total credit sales for this client
+        credit_sales_total = db.query(func.coalesce(func.sum(Sale.total_amount), 0))\
+                            .filter(Sale.client_id == client.id, Sale.is_credit == True)\
+                            .scalar()
+        
+        if credit_sales_total == 0:
+            continue  # Skip clients with no credit sales
+        
+        # Get ALL payments for this client (both specific sale payments and general payments)
+        # We count all payments because they reduce the client's overall debt
+        total_payments = db.query(func.coalesce(func.sum(Payment.amount_paid), 0))\
+                        .filter(Payment.client_id == client.id)\
+                        .scalar()
+        
+        # Calculate outstanding balance
+        outstanding = credit_sales_total - total_payments
+        
         if outstanding > 0:  # Only include clients with outstanding balances
             balances.append(OutstandingBalance(
-                client_id=result.id,
-                client_name=result.name,
-                phone=result.phone,
-                total_sales=result.total_sales,
-                total_payments=result.total_payments,
+                client_id=client.id,
+                client_name=client.name,
+                phone=client.phone,
+                total_sales=credit_sales_total,  # Only credit sales
+                total_payments=total_payments,  # All payments for this client
                 outstanding_balance=outstanding
             ))
     
@@ -343,14 +358,477 @@ def generate_invoice_pdf(db: Session, sale_id: int) -> Optional[str]:
         business_email="emjackmart@gmail.com"
     )
     
+    # Create client-friendly filename
+    client_name_clean = "".join(c for c in client.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    client_name_clean = client_name_clean.replace(' ', '_')
+    
     # Save HTML file temporarily (can be converted to PDF manually)
     temp_dir = tempfile.gettempdir()
-    html_path = os.path.join(temp_dir, f"invoice_{sale_id}.html")
+    html_path = os.path.join(temp_dir, f"Invoice_{client_name_clean}_{sale.invoice_number}.html")
     
     with open(html_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
     
     return html_path
+
+def generate_invoice_pdf_format(db: Session, sale_id: int) -> Optional[str]:
+    """Generate PDF invoice for a sale"""
+    import pdfkit
+    
+    sale = db.query(Sale).filter(Sale.id == sale_id).first()
+    if not sale:
+        return None
+    
+    client = db.query(Client).filter(Client.id == sale.client_id).first()
+    
+    # Calculate payments for this sale
+    payments = db.query(Payment).filter(Payment.sale_id == sale_id).all()
+    total_paid = sum(payment.amount_paid for payment in payments)
+    outstanding = sale.total_amount - total_paid
+    
+    # Load template
+    env = Environment(loader=FileSystemLoader('templates'))
+    template = env.get_template('invoice.html')
+    
+    # Render HTML
+    html_content = template.render(
+        sale=sale,
+        client=client,
+        payments=payments,
+        total_paid=total_paid,
+        outstanding=outstanding,
+        business_name="Emjack Mart",
+        business_phone="+233546931254",
+        business_email="emjackmart@gmail.com"
+    )
+    
+    # Create client-friendly filename
+    client_name_clean = "".join(c for c in client.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    client_name_clean = client_name_clean.replace(' ', '_')
+    
+    try:
+        # Save PDF file
+        temp_dir = tempfile.gettempdir()
+        pdf_path = os.path.join(temp_dir, f"Invoice_{client_name_clean}_{sale.invoice_number}.pdf")
+        
+        # Configure pdfkit options
+        options = {
+            'page-size': 'A4',
+            'margin-top': '0.75in',
+            'margin-right': '0.75in',
+            'margin-bottom': '0.75in',
+            'margin-left': '0.75in',
+            'encoding': 'UTF-8',
+            'no-outline': None
+        }
+        
+        pdfkit.from_string(html_content, pdf_path, options=options)
+        return pdf_path
+        
+    except Exception as e:
+        print(f"PDF generation error: {e}")
+        # Fall back to HTML if PDF generation fails
+        html_path = os.path.join(temp_dir, f"Invoice_{client_name_clean}_{sale.invoice_number}.html")
+        with open(html_path, 'w', encoding='utf-8') as f:
+            f.write(html_content)
+        return html_path
+
+def generate_invoice_jpg_format(db: Session, sale_id: int) -> Optional[str]:
+    """Generate JPG invoice for a sale"""
+    from html2image import Html2Image
+    
+    sale = db.query(Sale).filter(Sale.id == sale_id).first()
+    if not sale:
+        return None
+    
+    client = db.query(Client).filter(Client.id == sale.client_id).first()
+    
+    # Calculate payments for this sale
+    payments = db.query(Payment).filter(Payment.sale_id == sale_id).all()
+    total_paid = sum(payment.amount_paid for payment in payments)
+    outstanding = sale.total_amount - total_paid
+    
+    # Load template
+    env = Environment(loader=FileSystemLoader('templates'))
+    template = env.get_template('invoice.html')
+    
+    # Render HTML
+    html_content = template.render(
+        sale=sale,
+        client=client,
+        payments=payments,
+        total_paid=total_paid,
+        outstanding=outstanding,
+        business_name="Emjack Mart",
+        business_phone="+233546931254",
+        business_email="emjackmart@gmail.com"
+    )
+    
+    # Create client-friendly filename
+    client_name_clean = "".join(c for c in client.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    client_name_clean = client_name_clean.replace(' ', '_')
+    
+    try:
+        # Save JPG file
+        temp_dir = tempfile.gettempdir()
+        filename = f"Invoice_{client_name_clean}_{sale.invoice_number}"
+        
+        hti = Html2Image(output_path=temp_dir)
+        hti.screenshot(html_str=html_content, save_as=f"{filename}.jpg", size=(800, 1000))
+        
+        jpg_path = os.path.join(temp_dir, f"{filename}.jpg")
+        return jpg_path if os.path.exists(jpg_path) else None
+        
+    except Exception as e:
+        print(f"JPG generation error: {e}")
+        return None
+
+def generate_payment_receipt(db: Session, payment_id: int) -> Optional[str]:
+    """Generate HTML payment receipt for a payment"""
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        return None
+    
+    # Get client information
+    client = db.query(Client).filter(Client.id == payment.client_id).first()
+    if not client:
+        return None
+    
+    # Get business information from config
+    from config import BUSINESS_NAME, BUSINESS_ADDRESS, BUSINESS_PHONE, BUSINESS_EMAIL
+    
+    # Generate receipt number
+    receipt_number = f"REC-{payment.id:06d}-{payment.date_time.strftime('%Y%m%d')}"
+    
+    # Get related sale information if available
+    sale_info = ""
+    total_cost = 0
+    payment_type_info = ""
+    
+    if payment.sale_id:
+        sale = db.query(Sale).filter(Sale.id == payment.sale_id).first()
+        if sale:
+            total_cost = float(sale.total_amount)
+            # Check if this is a credit sale (has invoice)
+            if sale.is_credit:
+                payment_type_info = f"""
+                <tr style="background-color: #e3f2fd;">
+                    <td colspan="2" style="text-align: center; font-weight: bold; color: #1976d2; padding: 15px;">
+                        💳 CREDIT SALE PAYMENT
+                    </td>
+                </tr>
+                """
+                sale_info = f"""
+                <tr>
+                    <td><strong>Invoice Number:</strong></td>
+                    <td style="color: #1976d2; font-weight: bold;">{sale.invoice_number}</td>
+                </tr>
+                <tr>
+                    <td><strong>Product:</strong></td>
+                    <td>{sale.product_name} (Qty: {sale.quantity})</td>
+                </tr>
+                <tr>
+                    <td><strong>Total Sale Amount:</strong></td>
+                    <td><strong>¢{total_cost:,.2f}</strong></td>
+                </tr>
+                <tr>
+                    <td><strong>Invoice Date:</strong></td>
+                    <td>{sale.date_time.strftime('%Y-%m-%d %H:%M')}</td>
+                </tr>
+                """
+            else:
+                # Cash sale
+                payment_type_info = f"""
+                <tr style="background-color: #e8f5e8;">
+                    <td colspan="2" style="text-align: center; font-weight: bold; color: #2e7d32; padding: 15px;">
+                        💵 CASH SALE PAYMENT
+                    </td>
+                </tr>
+                """
+                sale_info = f"""
+                <tr>
+                    <td><strong>Sale Reference:</strong></td>
+                    <td>{sale.invoice_number}</td>
+                </tr>
+                <tr>
+                    <td><strong>Product:</strong></td>
+                    <td>{sale.product_name} (Qty: {sale.quantity})</td>
+                </tr>
+                <tr>
+                    <td><strong>Total Sale Amount:</strong></td>
+                    <td><strong>¢{total_cost:,.2f}</strong></td>
+                </tr>
+                """
+    else:
+        # General payment not linked to specific sale
+        payment_type_info = f"""
+        <tr style="background-color: #fff3e0;">
+            <td colspan="2" style="text-align: center; font-weight: bold; color: #f57c00; padding: 15px;">
+                🏦 GENERAL ACCOUNT PAYMENT
+            </td>
+        </tr>
+        """
+    
+    # Calculate the outstanding balance BEFORE this payment
+    # If payment is linked to a specific sale, calculate balance for that sale
+    if payment.sale_id:
+        sale = db.query(Sale).filter(Sale.id == payment.sale_id).first()
+        if sale:
+            # Get all payments for this specific sale (excluding current payment)
+            sale_payments = db.query(func.sum(Payment.amount_paid)).filter(
+                Payment.sale_id == payment.sale_id,
+                Payment.id != payment.id
+            ).scalar() or 0
+            
+            # Balance before this payment for the specific sale
+            balance_before_payment = float(sale.total_amount) - float(sale_payments)
+            
+            # Outstanding balance after this payment
+            current_balance = balance_before_payment - float(payment.amount_paid)
+        else:
+            balance_before_payment = 0
+            current_balance = 0
+    else:
+        # For general payments not linked to specific sales, use client-wide calculation
+        credit_sales = db.query(Sale).filter(
+            Sale.client_id == client.id,
+            Sale.is_credit == True
+        ).all()
+        
+        # Calculate total credit amount
+        total_credit = sum(float(sale.total_amount) for sale in credit_sales)
+        
+        # Get all payments for this client (excluding current payment)
+        total_payments = db.query(func.sum(Payment.amount_paid)).filter(
+            Payment.client_id == client.id,
+            Payment.id != payment.id
+        ).scalar() or 0
+        
+        # Outstanding balance before this payment
+        balance_before_payment = total_credit - float(total_payments)
+        
+        # Outstanding balance after this payment
+        current_balance = balance_before_payment - float(payment.amount_paid)
+    
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Payment Receipt - {receipt_number}</title>
+        <style>
+            body {{
+                font-family: 'Segoe UI', Arial, sans-serif;
+                margin: 0;
+                padding: 20px;
+                background-color: #f8f9fa;
+            }}
+            .receipt {{
+                max-width: 600px;
+                margin: 0 auto;
+                background: white;
+                padding: 30px;
+                border-radius: 10px;
+                box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            }}
+            .header {{
+                text-align: center;
+                margin-bottom: 30px;
+                padding-bottom: 20px;
+                border-bottom: 2px solid #007bff;
+            }}
+            .business-name {{
+                font-size: 28px;
+                font-weight: bold;
+                color: #007bff;
+                margin-bottom: 5px;
+            }}
+            .business-info {{
+                color: #666;
+                font-size: 14px;
+            }}
+            .receipt-title {{
+                background: #007bff;
+                color: white;
+                padding: 15px;
+                margin: 20px -30px;
+                text-align: center;
+                font-size: 20px;
+                font-weight: bold;
+            }}
+            .receipt-number {{
+                text-align: center;
+                font-size: 18px;
+                margin: 20px 0;
+                color: #007bff;
+                font-weight: bold;
+            }}
+            table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin: 20px 0;
+            }}
+            td {{
+                padding: 12px 8px;
+                border-bottom: 1px solid #eee;
+                vertical-align: top;
+            }}
+            td:first-child {{
+                font-weight: bold;
+                color: #333;
+                width: 40%;
+            }}
+            .amount {{
+                font-size: 24px;
+                font-weight: bold;
+                color: #28a745;
+                text-align: center;
+                background: #f8f9fa;
+                padding: 20px;
+                border-radius: 8px;
+                margin: 20px 0;
+            }}
+            .balance-section {{
+                background: #fff3cd;
+                padding: 15px;
+                border-radius: 8px;
+                margin: 20px 0;
+                border-left: 4px solid #ffc107;
+            }}
+            .footer {{
+                text-align: center;
+                margin-top: 30px;
+                padding-top: 20px;
+                border-top: 1px solid #eee;
+                color: #666;
+                font-size: 12px;
+            }}
+            .thank-you {{
+                text-align: center;
+                font-size: 18px;
+                color: #007bff;
+                margin: 20px 0;
+                font-weight: bold;
+            }}
+            .print-btn {{
+                text-align: center;
+                margin: 20px 0;
+            }}
+            .print-btn button {{
+                background: #007bff;
+                color: white;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 5px;
+                font-size: 16px;
+                cursor: pointer;
+            }}
+            @media print {{
+                body {{ margin: 0; padding: 0; background: white; }}
+                .receipt {{ box-shadow: none; margin: 0; }}
+                .print-btn {{ display: none; }}
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="receipt">
+            <div class="header">
+                <div class="business-name">{BUSINESS_NAME}</div>
+                <div class="business-info">
+                    {BUSINESS_ADDRESS}<br>
+                    Tel: {BUSINESS_PHONE} | Email: {BUSINESS_EMAIL}
+                </div>
+            </div>
+            
+            <div class="receipt-title">PAYMENT RECEIPT</div>
+            
+            <div class="receipt-number">Receipt #: {receipt_number}</div>
+            
+            <table>
+                {payment_type_info}
+                <tr>
+                    <td><strong>Date & Time:</strong></td>
+                    <td>{payment.date_time.strftime('%Y-%m-%d %H:%M:%S')}</td>
+                </tr>
+                <tr>
+                    <td><strong>Client Name:</strong></td>
+                    <td>{client.name}</td>
+                </tr>
+                <tr>
+                    <td><strong>Phone:</strong></td>
+                    <td>{client.phone}</td>
+                </tr>
+                <tr>
+                    <td><strong>Address:</strong></td>
+                    <td>{client.address or 'N/A'}</td>
+                </tr>
+                {sale_info}
+                <tr>
+                    <td><strong>Payment Notes:</strong></td>
+                    <td>{payment.notes or 'No additional notes'}</td>
+                </tr>
+            </table>
+            
+            <div class="amount">
+                AMOUNT PAID: ¢{payment.amount_paid:,.2f}
+            </div>
+            
+            <div class="balance-section">
+                <strong>Account Balance Information:</strong><br>
+                Balance Before Payment: <strong>¢{balance_before_payment:,.2f}</strong><br>
+                Amount Paid: <strong>¢{payment.amount_paid:,.2f}</strong><br>
+                Remaining Outstanding Balance: <strong>¢{current_balance:,.2f}</strong>
+            </div>
+            
+            <div class="thank-you">
+                Thank you for your payment!
+            </div>
+            
+            <div class="print-btn">
+                <button onclick="window.print()">🖨️ Print Receipt</button>
+            </div>
+            
+            {f'''
+            <div style="text-align: center; margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <p style="margin: 0 0 10px 0; color: #666;">Related Documents:</p>
+                <a href="http://localhost:8001/api/invoices/{payment.sale_id}" target="_blank" style="display: inline-block; background: #007bff; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px; margin: 0 5px;">
+                    📄 View Invoice
+                </a>
+                <a href="http://localhost:8001/api/invoices/{payment.sale_id}/pdf" target="_blank" style="display: inline-block; background: #dc3545; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px; margin: 0 5px;">
+                    📑 Download PDF
+                </a>
+            </div>
+            ''' if payment.sale_id and total_cost > 0 else ''}
+            
+            <div class="footer">
+                This is a computer-generated receipt.<br>
+                Generated on {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    # Save to temporary file
+    try:
+        import tempfile
+        temp_dir = tempfile.gettempdir()
+        
+        # Create client-friendly filename
+        client_name_clean = "".join(c for c in client.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+        client_name_clean = client_name_clean.replace(' ', '_')
+        
+        filename = f"Receipt_{client_name_clean}_{receipt_number}.html"
+        file_path = os.path.join(temp_dir, filename)
+        
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(html_content)
+        
+        return file_path
+        
+    except Exception as e:
+        print(f"Receipt generation error: {e}")
+        return None
 
 # Enhanced Time-Based Analytics Functions
 

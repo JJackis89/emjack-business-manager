@@ -40,6 +40,8 @@ class SaleBase(BaseModel):
 
 class SaleCreate(BaseModel):
     client_name: str = Field(..., min_length=1, max_length=255)  # Changed to client_name
+    client_phone: Optional[str] = Field(None, max_length=20)  # Optional client phone
+    client_address: Optional[str] = Field(None, max_length=500)  # Optional client address
     product_name: str = Field(..., min_length=1, max_length=255)
     quantity: int = Field(..., gt=0)
     unit_price: Decimal = Field(..., gt=0, decimal_places=2)

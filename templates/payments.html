@@ -6,10 +6,18 @@
 <div class="row">
     <div class="col-md-12">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1><i class="fas fa-money-bill-wave"></i> Payments</h1>
-            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPaymentModal">
-                <i class="fas fa-plus"></i> Record Payment
-            </button>
+            <div>
+                <h1><i class="fas fa-money-bill-wave"></i> Payments</h1>
+                <p class="text-muted mb-0">Record payments and generate invoices for outstanding balances</p>
+            </div>
+            <div class="text-end">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPaymentModal">
+                    <i class="fas fa-plus"></i> Record Payment
+                </button>
+                <a href="/invoices" class="btn btn-outline-primary ms-2">
+                    <i class="fas fa-file-invoice"></i> All Invoices
+                </a>
+            </div>
         </div>
     </div>
 </div>
@@ -29,6 +37,7 @@
                                 <th>Client</th>
                                 <th>Amount</th>
                                 <th>Notes</th>
+                                <th>Receipt</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -44,6 +53,11 @@
                                 </td>
                                 <td>₵ {{ "{:,.2f}".format(payment.amount_paid|float) }}</td>
                                 <td>{{ payment.notes or 'N/A' }}</td>
+                                <td>
+                                    <a href="/api/payments/{{ payment.id }}/receipt" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-receipt"></i> Receipt
+                                    </a>
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -70,15 +84,38 @@
                     </div>
                     <div class="text-end">
                         <span class="badge bg-warning fs-6">₵ {{ "{:,.2f}".format(balance.outstanding_balance|float) }}</span><br>
-                        <button class="btn btn-sm btn-success mt-1" onclick="quickPayment({{ balance.client_id }}, '{{ balance.client_name }}', {{ balance.outstanding_balance }})">
-                            <i class="fas fa-money-bill"></i> Pay
-                        </button>
+                        <div class="btn-group mt-1" role="group">
+                            <button class="btn btn-sm btn-success" onclick="quickPayment({{ balance.client_id }}, '{{ balance.client_name }}', {{ balance.outstanding_balance }})">
+                                <i class="fas fa-money-bill"></i> Pay
+                            </button>
+                        </div>
                     </div>
                 </div>
                 {% endfor %}
                 {% else %}
                 <p class="text-muted">No outstanding balances.</p>
                 {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Client Invoices Modal -->
+<div class="modal fade" id="clientInvoicesModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Client Invoices</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="clientInvoicesList">
+                    <!-- Client invoices will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -202,7 +239,73 @@ function savePayment() {
     .then(response => response.json())
     .then(data => {
         if (data.id) {
-            location.reload();
+            // Payment created successfully - show enhanced options
+            const clientName = document.getElementById('paymentClient').selectedOptions[0].text.split(' (')[0];
+            const amount = document.getElementById('paymentAmount').value;
+            const saleId = document.getElementById('paymentSale').value;
+            
+            // Close modal first
+            bootstrap.Modal.getInstance(document.getElementById('addPaymentModal')).hide();
+            
+            // Create enhanced confirmation dialog
+            let optionsHtml = `
+                <div style="text-align: center; margin: 20px 0;">
+                    <h5>✅ Payment Recorded Successfully!</h5>
+                    <p><strong>Client:</strong> ${clientName}<br>
+                    <strong>Amount:</strong> ₵${parseFloat(amount).toFixed(2)}</p>
+                </div>
+                <div style="margin: 20px 0;">
+                    <h6>📄 Document Options:</h6>
+                    <div style="margin: 10px 0;">
+                        <button onclick="window.open('/api/payments/${data.id}/receipt', '_blank')" 
+                                style="background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 5px; margin: 5px; cursor: pointer;">
+                            🧾 View Receipt
+                        </button>
+            `;
+            
+            // Add invoice options if payment is linked to a sale
+            if (saleId && saleId !== '') {
+                optionsHtml += `
+                        <button onclick="window.open('/api/invoices/${saleId}', '_blank')" 
+                                style="background: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; margin: 5px; cursor: pointer;">
+                            📄 View Invoice
+                        </button>
+                        <button onclick="window.open('/api/invoices/${saleId}/pdf', '_blank')" 
+                                style="background: #dc3545; color: white; border: none; padding: 10px 15px; border-radius: 5px; margin: 5px; cursor: pointer;">
+                            📑 Download PDF
+                        </button>
+                `;
+            }
+            
+            optionsHtml += `
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <button onclick="this.parentElement.parentElement.parentElement.remove(); location.reload();" 
+                                style="background: #6c757d; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer;">
+                            Continue
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // Create and show custom modal
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
+                background: rgba(0,0,0,0.5); z-index: 9999; display: flex; 
+                align-items: center; justify-content: center;
+            `;
+            
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                background: white; padding: 20px; border-radius: 10px; 
+                max-width: 500px; width: 90%; box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            `;
+            modal.innerHTML = optionsHtml;
+            
+            overlay.appendChild(modal);
+            document.body.appendChild(overlay);
+            
         } else {
             alert('Error recording payment: ' + JSON.stringify(data));
         }
@@ -211,6 +314,160 @@ function savePayment() {
         console.error('Error:', error);
         alert('Error recording payment');
     });
+}
+
+// Invoice functionality
+function generateInvoiceForClient(clientId, clientName) {
+    // Fetch client's credit sales
+    fetch(`/api/sales?client_id=${clientId}`)
+        .then(response => response.json())
+        .then(sales => {
+            const creditSales = sales.filter(sale => sale.is_credit);
+            
+            if (creditSales.length === 0) {
+                alert('No credit sales found for this client to generate invoices.');
+                return;
+            }
+            
+            // Populate the modal with client's credit sales
+            const salesList = document.getElementById('clientSalesList');
+            salesList.innerHTML = `
+                <h6>Credit Sales for ${clientName}:</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Date</th>
+                                <th>Product</th>
+                                <th>Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${creditSales.map(sale => `
+                                <tr>
+                                    <td><strong>${sale.invoice_number}</strong></td>
+                                    <td>${new Date(sale.date_time).toLocaleDateString()}</td>
+                                    <td>${sale.product_name}<br><small>Qty: ${sale.quantity}</small></td>
+                                    <td>₵ ${sale.total_amount.toFixed(2)}</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a class="btn btn-outline-primary" href="/api/invoices/${sale.id}" target="_blank">
+                                                <i class="fas fa-eye"></i> View
+                                            </a>
+                                            <button type="button" class="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown">
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a class="dropdown-item" href="/api/invoices/${sale.id}/pdf" target="_blank">
+                                                    <i class="fas fa-file-pdf"></i> PDF
+                                                </a></li>
+                                                <li><a class="dropdown-item" href="/api/invoices/${sale.id}/jpg" target="_blank">
+                                                    <i class="fas fa-image"></i> JPG
+                                                </a></li>
+                                            </ul>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            // Show the modal
+            new bootstrap.Modal(document.getElementById('generateInvoiceModal')).show();
+        })
+        .catch(error => {
+            console.error('Error fetching sales:', error);
+            alert('Error loading client sales');
+        });
+}
+
+function showClientInvoices(clientId, clientName) {
+    // Fetch all sales for the client (both credit and cash)
+    fetch(`/api/sales`)
+        .then(response => response.json())
+        .then(allSales => {
+            const clientSales = allSales.filter(sale => sale.client_id === clientId);
+            
+            if (clientSales.length === 0) {
+                alert('No sales/invoices found for this client.');
+                return;
+            }
+            
+            // Populate the modal with all client sales
+            const invoicesList = document.getElementById('clientInvoicesList');
+            invoicesList.innerHTML = `
+                <h6>All Sales & Invoices for ${clientName}:</h6>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Date</th>
+                                <th>Product</th>
+                                <th>Amount</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${clientSales.map(sale => `
+                                <tr>
+                                    <td><strong>${sale.invoice_number}</strong></td>
+                                    <td>${new Date(sale.date_time).toLocaleDateString()}</td>
+                                    <td>
+                                        ${sale.product_name}<br>
+                                        <small class="text-muted">Qty: ${sale.quantity} @ ₵${sale.unit_price.toFixed(2)}</small>
+                                    </td>
+                                    <td>₵ ${sale.total_amount.toFixed(2)}</td>
+                                    <td>
+                                        <span class="badge ${sale.is_credit ? 'bg-warning' : 'bg-success'}">
+                                            ${sale.is_credit ? 'Credit' : 'Cash'}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        ${sale.is_credit ? 
+                                            (sale.is_fully_paid ? 
+                                                '<span class="badge bg-success">Paid</span>' : 
+                                                '<span class="badge bg-warning">Pending</span>'
+                                            ) : 
+                                            '<span class="badge bg-success">Paid</span>'
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a class="btn btn-outline-primary" href="/api/invoices/${sale.id}" target="_blank">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown">
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a class="dropdown-item" href="/api/invoices/${sale.id}/pdf" target="_blank">
+                                                    <i class="fas fa-file-pdf"></i> Download PDF
+                                                </a></li>
+                                                <li><a class="dropdown-item" href="/api/invoices/${sale.id}/jpg" target="_blank">
+                                                    <i class="fas fa-image"></i> Download JPG
+                                                </a></li>
+                                            </ul>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            // Show the modal
+            new bootstrap.Modal(document.getElementById('clientInvoicesModal')).show();
+        })
+        .catch(error => {
+            console.error('Error fetching invoices:', error);
+            alert('Error loading client invoices');
+        });
 }
 </script>
 {% endblock %}
